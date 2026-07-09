@@ -1,0 +1,13 @@
+# Perspectives
+
+$\Rightarrow$ Tendance au développement de l'appariement dans les données des ministères et dans l'ESR
+
+
+<br>
+
+| Avantages | Inconvénients |
+|---|---|
+| Données "exhaustives" | mais parfois dans un champ restreint |
+| Réduction du temps d'enquête | mais ajoute beaucoup de tâches chronophages (documentation, conventionnement, échanges avec les producteurs, traitement de données complexes) |
+| Réduction des coûts | mais ajoute des frais cachés (temps, CASD) |
+| Richesse des données | mais peu documentées et qualité variable risque de maximisation de la quantité de données recueillies risque de ré-identification |

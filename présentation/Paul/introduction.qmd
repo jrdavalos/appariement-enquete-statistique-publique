@@ -1,0 +1,56 @@
+
+## Elements de définition
+
+```{=html}
+<style>
+.flushright {
+   text-align: right;
+}
+</style>
+```
+
+#### Qu'est-ce qu'un appariement ?
+
+- Un appariement consiste à mettre en relation plusieurs sources de données afin de réunir, pour une même unité d'observation, des informations issues de systèmes distincts.
+
+#### Les usages de l'appariement peuvent être divers :
+
+- Rapprocher les données de l'échantillon répondant avec celles de l'échantillon tiré (pour corriger la non-réponse totale par exemple)
+- Enrichir l'échantillon répondant de données contextuelles (par exemple sur la commune de résidence)
+- Etc.
+
+#### L'essor d'un nouveau type d'appariement ?
+
+L'appariement de données d'enquête avec des données administratives pour récupérer de l'information supplémentaire, et à un niveau individuel, sur les enquêté·es. 
+
+## Pourquoi s'intéresser à l'appariement entre données d'enquête et données administratives ?
+
+- Selon certains, nous sommes en train d'assister à un changement de paradigme : on passerait d'un paradigme de l'« observation » à un paradigme de l'« enregistrement » (Abanda, 2026)
+- L'appariement est sur la feuille de route de la statistique publique européenne depuis un certain temps maintenant, en témoigne le code des bonnes pratiques publié en 2005
+
+::: verbatim
+Principe 9 : « Afin d’éviter la multiplication des demandes de données, les sources administratives ou autres sont mobilisées autant que possible. »
+
+Principe 10 : « Les ressources sont utilisées de façon efficiente ; tout est mis en œuvre pour améliorer l’exploitation statistique des sources de données administratives ou autres et pour limiter le recours à des enquêtes directes »
+
+<div class="flushright">
+<p>Citations issues du code des bonnes pratiques d’Eurostat, 2005</p>
+</div>
+:::
+
+
+## Contexte et objectfs
+
+- En France, toutefois, les discussions autour de ce sujet ne semblent avoir véritablement pris de l’ampleur que récemment. En témoignent l’organisation de journées dédiées à ce sujet (2023 et 2025), ainsi que la création d’outils facilitant la mise en œuvre d’appariements (par exemple le CSNS en 2023).
+
+L'objectif de cette présentation est double
+
+#### Objectif empirique
+
+- Tester l'hypothèse d'une montée en puissance de l'appariement
+  - Si tel est le cas, comprendre plus en détail les modalités de son développement
+
+#### Objectif théorique
+
+- Engager une réflexion sur les avantages et inconvénients que l'appariement peut avoir pour la recherche en sciences sociales quantitatives
+

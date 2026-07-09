@@ -1,0 +1,20 @@
+# L'appariement en pratique
+
+## Pourquoi faire de l'appariement ?
+
+- Les appariements peuvent avoir un intérêt analytique immédiat : augmentation du nombre de variables disponibles, possibilité de comparer une même information récoltée selon différentes méthodes à des fins méthodologiques, etc.
+
+- Mais ils peuvent également constituer un apport aux différents moments du cycle de vie d'une enquête
+
+  - *Ex ante*, pour optimiser des plans de sondage ![](images/logo_envie.png){width="110px"}
+
+  - Sur le terrain, afin de diminuer la charge de collecte des enquêté·es ![](images/logo_famemp.png){width="135px"}
+
+  - En post-traitement, pour mieux qualifier la non-réponse et calculer de meilleures pondérations ![](images/logo_insee.png){width="140px"}
+
+## Comment fait-on un appariement ?
+
+- L'appariement, dans la majorité des cas des enquêtes de statistique publique ou de recherche, peut se faire sur tous les individus, qu'ils soient répondants ou non répondants (principe de non opposition)
+- Un schéma classique d'appariement fait intervenir a minima quatre acteurs, par exemple dans le cas des enquêtes Erfi 2 et FamEmp appariées aux données socio-fiscales :
+
+![](images/schema_appariements.png){width="600px," fig-align="center"}

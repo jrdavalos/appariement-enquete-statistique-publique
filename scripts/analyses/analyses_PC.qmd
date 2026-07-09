@@ -1,0 +1,528 @@
+---
+title: "Analyses préliminaires"
+format: docx
+embed-resources: true
+editor: visual
+toc: true
+toc-depth: 4
+self-contained: true
+---
+
+```{r packages et chargement des données}
+#| echo: false
+#| message: false
+#| warning: false
+
+
+library(openxlsx)
+library(tidyverse)
+library(here)
+library(data.table)
+library(questionr)
+library(ggplot2)
+library(plotly)
+library(flextable)
+library(slider)
+library(janitor)
+library(networkD3)
+
+
+`%ni%` <- Negate(`%in%`)
+
+# Je charge les données
+CNIS <- read.xlsx(here("sorties/résultat_a_encoder_RD.xlsx"))
+
+
+# Je supprime les enquêtes qui sont "en cours" d'instruction par le Cnis
+CNIS <- CNIS %>% 
+          filter(periode %ni% c("en-cours")) |> 
+  # correction nom des bases quand pas de nom précis
+  mutate(across(matches("^base\\d+$"), 
+                ~case_when(.x %in% c("Données socio-fiscales", "Données de l'éducation nationale") ~
+                             paste(.x, "(sans précision)"),
+                           T ~ .x)
+                )
+  )
+
+
+```
+
+# Description du jeu de données
+
+# Nombre d'enquêtes ayant eu recours à des appariements
+
+## Evolution au global
+
+```{r tableau nombre appariements par an}
+#| echo: false
+#| message: false
+#| warning: false
+
+CNIS$date_obtention <- as_date(paste(
+                              substr(CNIS$date_cnis, 7,10),
+                              substr(CNIS$date_cnis, 4,5),
+                              substr(CNIS$date_cnis, 1,2), sep="-"))
+
+CNIS$annee <- as.numeric(substr(CNIS$date_obtention, 1, 4))
+
+freq(CNIS$annee, valid = F, total =T) %>% 
+        rownames_to_column("Année d'obtention de l'avis d'opportunité\ndu Cnis") %>% 
+          flextable() %>% 
+            autofit()
+
+
+```
+
+```{r Graphe évolution globale}
+#| echo: false
+#| message: false
+#| warning: false
+#| fig.width: 8
+
+
+GRAPHE <- CNIS %>% 
+                   group_by(annee) %>%               
+                      summarise(nombre_total = n(),
+                        nombre_appar = sum(appariement=="Oui"), 
+                        nombre_nonappar = sum(appariement=="Non"), 
+                          part_appar = round(nombre_appar/nombre_total * 100,1)) 
+
+GRAPHE2 <- GRAPHE %>% 
+  select(-nombre_total) %>% 
+  pivot_longer(starts_with("nombre"), values_to = "n",
+               names_transform = ~str_remove(.x, "nombre_") |> 
+                 str_replace("nonappar", "Non-apparié") |> 
+                 str_replace("appar", "Apparié"),
+               names_to = "type")
+
+
+# Graphe avec toutes les observations
+ggplot(GRAPHE) +
+ aes(x = annee, y = part_appar) +
+ geom_line(colour = "#112446", linewidth = 1) +
+ geom_point(colour = "#112446", size = 2) +
+  scale_x_continuous(breaks = seq(2002, 2025, 2), limits = c(2002, 2025)) +
+  scale_y_continuous(breaks = seq(0, max(GRAPHE$part_appar), 4)) +
+  theme_minimal() +
+  labs(x = "Année d'obtention de l'avis d'opportunité\ndu Cnis", 
+       y = "Part de fiches Cnis qui déclarent recourir\naux appariements")
+  
+# meilleure représentation : histogramme
+
+GRAPHE2 |> 
+  ggplot(aes(x = annee, y = n, fill = type)) +
+  geom_bar(stat = "identity", position = "dodge2") +
+  # geom_line(linewidth = 1) +
+  # geom_point(size = 3) +
+  scale_fill_discrete(palette = "Set1") +
+  scale_x_continuous(breaks = seq(2002, 2025, 2), limits = c(2002, 2025)) +
+  scale_y_continuous(breaks = seq(0, max(GRAPHE2$n), 4)) +
+  theme_minimal() +
+  labs(x = "Année d'obtention de l'avis d'opportunité\ndu Cnis", 
+       y = "Part de fiches Cnis qui déclarent recourir\naux appariements")
+
+# Graphe où je ne garde que les années où il y a au minimum 5 enquêtes présentées au CNIS
+GRAPHE <- GRAPHE %>% 
+              filter(nombre_total >=5)
+
+# Je garde pour plus tard les années à supprimer dans un vecteur
+annees_a_suppr <- setdiff(CNIS$annee, GRAPHE$annee)
+
+
+ggplot(GRAPHE) +
+ aes(x = annee, y = part_appar) +
+ geom_line(colour = "#112446", linewidth = 1) +
+ geom_point(colour = "#112446", size = 2) +
+ geom_smooth(method = "lm", se = FALSE,
+              colour = "red4", linewidth = 1, linetype = 2) +
+  scale_x_continuous(breaks = seq(2002, 2025, 2), limits = c(2002, 2025)) +
+  scale_y_continuous(breaks = seq(0, max(GRAPHE$part_appar), 4)) +
+  theme_minimal() +
+  labs(x = "Année d'obtention de l'avis d'opportunité\ndu Cnis", 
+       y = "Part de fiches Cnis qui déclarent recourir\naux appariements")
+
+
+
+GRAPHE$t <- as.numeric(GRAPHE$annee) - 2002
+
+reg <- lm(part_appar ~ t, data = GRAPHE)
+summary(reg)
+
+
+```
+
+# Producteurs
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+
+CNIS |> 
+  mutate(appariement = fct_relevel(appariement, "Oui"),
+         producteur_simpl = fct_relevel(producteur_simpl, "Insee", "SSM", "ESR")) |> 
+  ggplot(aes(x = producteur_simpl, fill = appariement)) +
+  geom_bar(position = "dodge2") +
+  scale_y_continuous(breaks = seq(0, 70, 5)) +
+  scale_fill_discrete(palette = "Set1") +
+  theme_minimal() +
+  labs(x = "Type de producteur", 
+       y = "Nombre de fiches")
+
+```
+
+## Evolution selon le type de producteur
+
+```{r Graphes évolution producteurs}
+#| echo: false
+#| message: false
+#| warning: false
+
+
+
+# Graphe avec une couleur selon producteur_simpl
+GRAPHE <- CNIS %>% 
+  group_by(annee, producteur_simpl) %>%
+  summarise(nombre_total = n(),
+            nombre_appar = sum(appariement=="Oui"), 
+            part_appar = round(nombre_appar/nombre_total * 100,1)) %>% 
+  filter(annee %ni% annees_a_suppr)
+
+
+
+ggplot(GRAPHE) +
+ aes(x = annee, y = part_appar, fill = producteur_simpl, colour = producteur_simpl) +
+ geom_line(linewidth = 1) +
+ geom_point(size=3) +
+ scale_fill_hue(direction = 1) +
+ scale_color_hue(direction = 1) +
+  scale_x_continuous(breaks = seq(2002, 2025, 2), limits = c(2002, 2025)) +
+  scale_y_continuous(breaks = seq(0, max(GRAPHE$part_appar), 4)) +
+ theme_minimal() +
+  labs(x = "Année d'obtention de l'avis d'opportunité\ndu Cnis", 
+       y = "Part de fiches Cnis qui déclarent recourir\naux appariements", 
+       colour = "Producteur",
+       fill = "Producteur")
+
+
+
+GRAPHE <-  GRAPHE %>% 
+        arrange(producteur_simpl, annee) %>%
+          group_by(producteur_simpl) %>%
+             mutate(
+               part_appar_moy_glissante = slide_dbl(
+                 part_appar,
+                 mean,
+                 .before = 2,
+                 .after = 2,
+                 .complete = FALSE,
+                 na.rm = TRUE
+               )
+             ) %>%
+             ungroup()
+
+GRAPHE$t <- as.numeric(GRAPHE$annee) - 2002
+reg <- lm(part_appar ~ t:producteur_simpl, data = GRAPHE)
+summary(reg)
+
+
+ggplot(GRAPHE) +
+ aes(x = annee, y = part_appar_moy_glissante, fill = producteur_simpl, colour = producteur_simpl) +
+ geom_line(linewidth = 1) +
+ geom_point(size=3) +
+ scale_fill_hue(direction = 1) +
+ scale_color_hue(direction = 1) +
+ # geom_smooth(method = "lm", se = F, linewidth = 0.3, linetype = 2) +
+  scale_x_continuous(breaks = seq(2002, 2025, 2), limits = c(2002, 2025)) +
+  scale_y_continuous(breaks = seq(0, max(GRAPHE$part_appar_moy_glissante), 4)) +
+ theme_minimal() +
+  labs(x = "Année d'obtention de l'avis d'opportunité\ndu Cnis", 
+       y = "Part d'enquêtes qui déclarent recourir aux\nappariements (moyennes glissantes)", 
+       colour = "Producteur",
+       fill = "Producteur")
+
+GRAPHE |> 
+  mutate(producteur_simpl = fct_relevel(producteur_simpl, "Insee", "SSM", "ESR")) |> 
+  ggplot() +
+  aes(x = annee, y = part_appar_moy_glissante, fill = producteur_simpl, colour = producteur_simpl) +
+  geom_line(linewidth = 1) +
+  geom_point(size=3) +
+  scale_color_discrete(palette = "Set1") +
+  scale_x_continuous(breaks = seq(2010, 2025, 2), limits = c(2010, 2025)) +
+  scale_y_continuous(breaks = seq(0, max(GRAPHE$part_appar_moy_glissante), 4)) +
+  # geom_smooth(method = "lm", se = F, linewidth = 0.3, linetype = 2) +
+  theme_minimal() +
+  labs(x = "Année d'obtention de l'avis d'opportunité\ndu Cnis", 
+       y = "Part d'enquêtes qui déclarent recourir aux\nappariements (moyennes glissantes)", 
+       colour = "Producteur",
+       fill = "Producteur")
+
+
+ggplot(GRAPHE, aes(x = annee,
+                   y = part_appar,
+                   colour = producteur_simpl)) +
+  geom_smooth(method = "lm", se = FALSE, linewidth = 1) +
+  scale_x_continuous(breaks = seq(2010, 2025, 2),
+                     limits = c(2010, 2025)) +
+  scale_y_continuous(breaks = seq(0, max(GRAPHE$part_appar_moy_glissante), 4)) +
+  theme_minimal() +
+  labs(
+    x = "Année d'obtention de l'avis d'opportunité\ndu Cnis",
+    y = "Part d'enquêtes qui déclarent recourir aux\nappariements (moyennes glissantes)",
+    colour = "Producteur"
+  )
+
+
+```
+
+# Analyse au niveau dispositif
+
+```{r Stats descriptives au niveau dispositif}
+#| echo: false
+#| message: false
+#| warning: false
+
+# Je regroupe les observations au niveau du dispositif d'enquête
+HISTO <- CNIS %>% 
+          arrange(nom, annee) %>% 
+           group_by(nom) %>% 
+            summarise(n = n(),
+                      premiere_pres = paste("Appariements signalés à la première présentation", first(appariement), sep=" - "),
+                      derniere_pres = paste("Appariements signalés à la dernière présentation", last(appariement), sep=" - "),
+                      total_appariements = sum(appariement=="Oui"),
+                      premiere_date = first(annee), 
+                      derniere_date = last(annee)) %>% 
+                        mutate(
+                          repetition = case_when(
+                            n == 1 ~ "Dispositif unique",
+                            n > 1 ~ "Dispositif répété",
+                          )
+                        )
+
+
+# Combien d'enquêtes ont été appariées au moins une fois ? 
+freq(HISTO$total_appariements > 0, valid=F, total = T) %>% 
+  rownames_to_column("L'enquête a t-elle fait l'objet d'au moins un appariement ?") %>% 
+    flextable() %>% 
+      autofit()
+
+# Sur les dispositifs répétés dans le temps, combien adoptent les appariements ? 
+HISTO %>%
+  filter(n > 1) %>% 
+  tabyl(premiere_pres, derniere_pres) %>%
+  adorn_totals("row") %>%
+  adorn_totals("col") %>%
+  adorn_percentages("row") %>%
+  adorn_pct_formatting(digits = 1) %>%
+  adorn_ns %>% 
+    flextable() %>% 
+      autofit()
+
+
+
+links <- HISTO %>%
+  filter(n > 1) %>%
+  count(premiere_pres, derniere_pres, name = "value") %>%
+  mutate(
+    source = premiere_pres,
+    target = derniere_pres
+  )
+
+nodes <- data.frame(
+  name = unique(c(links$source, links$target))
+)
+
+links_sankey <- links %>%
+  mutate(
+    IDsource = match(source, nodes$name) - 1,
+    IDtarget = match(target, nodes$name) - 1
+  )
+
+#sankeyNetwork(
+#  Links = links_sankey,
+#  Nodes = nodes,
+#  Source = "IDsource",
+#  Target = "IDtarget",
+#  Value = "value",
+#  NodeID = "name",
+#  fontSize = 13,
+#  nodeWidth = 25
+#)
+
+
+```
+
+# Détail des sources appariées
+
+## Nature des données appariées
+
+```{r Nature données appariées}
+#| echo: false
+#| message: false
+#| warning: false
+
+
+APPARIEES <- CNIS %>% 
+                filter(appariement=="Oui")
+
+NATURE <- APPARIEES %>% 
+            pivot_longer(
+              cols = starts_with("nature_base"),
+              values_to = "nature",
+              values_drop_na = TRUE
+            ) %>% 
+            filter(duplicated(paste0(nom, periode, nature))==F) %>% 
+              count(nature, sort = TRUE)
+
+NATURE$Pourcentage <- round(NATURE$n/nrow(APPARIEES)*100,1)
+
+levels_nature <- unique(NATURE$nature)
+
+
+NATURE %>% 
+    flextable() %>% 
+      autofit()
+
+
+```
+
+## Nombre de base administratives appariées à une enquête
+
+```{r Nombre appariements par enquête}
+#| echo: false
+#| message: false
+#| warning: false
+
+
+NATURE <- APPARIEES %>%
+                mutate(nb_bases = rowSums(!is.na(select(., starts_with("nature_base"))))) %>%
+                  count(nb_bases, sort = TRUE) %>% 
+                    mutate(nb_bases_n = nb_bases*n,
+                           Pourcentages = round(n / nrow(APPARIEES)*100,1))
+
+
+
+NATURE %>% 
+    select(nb_bases, n, Pourcentages) %>% 
+      flextable() %>% 
+        autofit()
+
+
+sum(NATURE$nb_nature_n)/sum(NATURE$n)
+
+
+```
+
+# Nombre de natures de bases administratives appariées à une enquête
+
+```{r nb natures par fiche}
+#| echo: false
+#| message: false
+#| warning: false
+NATURE <- CNIS %>%
+  pivot_longer(starts_with("nature_base"), 
+               values_to = "nature",
+               values_drop_na = T) |> 
+  group_by(nom, periode) |> 
+  summarise(nb_natures = unique(nature) |> length()) |> 
+  ungroup() |> 
+  count(nb_natures, sort = TRUE) %>% 
+  mutate(Pourcentages = round(n / nrow(APPARIEES)*100,1))
+
+
+
+NATURE %>% 
+  select(nb_natures, n, Pourcentages) %>% 
+  flextable() %>% 
+  autofit()
+
+
+sum(NATURE$nb_nature_n)/sum(NATURE$n)
+```
+
+## Détail des bases appariées selon la nature des données
+
+```{r Détail bases}
+#| eval: false
+#| message: false
+#| warning: false
+#| include: false
+
+
+NATURE <- CNIS %>%
+  filter(appariement=="Oui") %>% 
+    mutate(id = row_number()) %>%
+  
+  pivot_longer(
+    cols = contains("base"),
+    names_to = c(".value", "rang"),
+    names_pattern = "(.*)(\\d+)",
+    names_transform = ~str_remove(.x, "_base"),
+    values_drop_na = T
+    ) %>%
+  
+  count(nature, base, sort = TRUE)
+
+NATURE$nature <- factor(NATURE$nature,levels= levels_nature)
+
+NATURE %>% 
+    arrange(nature, desc(n)) %>% 
+      mutate(
+        nature = if_else(duplicated(nature), "", nature),
+        base_frequence = paste0(base, " (", n,")")
+      ) %>% 
+        select(nature, base_frequence) %>% 
+          flextable() %>% 
+            autofit()
+
+```
+
+# Producteurs de données ayant le plus fréquemment recours aux appariements
+
+```{r Détail prodcuteurs}
+#| echo: false
+#| message: false
+#| warning: false
+
+freq(APPARIEES$producteur, total=T, valid=F, sort="dec") %>% 
+  rownames_to_column("Producteur") %>% 
+  flextable()
+
+```
+
+dfgbf
+
+# Détails recodages
+
+```{r blbalab}
+#| echo: false
+#| message: false
+#| warning: false
+
+CNIS |> 
+  select(producteur_simpl, producteur) |> 
+  distinct() |> 
+  group_by(producteur_simpl) |> 
+  reframe(producteurs = paste(producteur, collapse = ", "))|> 
+  mutate(producteur_simpl = fct_relevel(producteur_simpl, "Insee", "SSM", "ESR")) |> 
+  arrange(producteur_simpl) |> 
+  flextable() 
+
+CNIS |> 
+  pivot_longer(
+    cols = contains("base"),
+    names_to = c(".value", "rang"),
+    names_pattern = "(.*)(\\d+)",
+    values_drop_na = T
+  ) |> 
+  select(nature_base, base) |> 
+  distinct() |> 
+  group_by(nature_base) |> 
+  reframe(bases = paste(base, collapse = ", "))|> 
+  mutate(nature_base = fct_relevel(nature_base, "Insee", "SSM", "ESR")) |> 
+  arrange(nature_base) |> 
+  flextable()
+
+```
+
+fdfggdfb

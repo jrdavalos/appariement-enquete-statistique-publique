@@ -1,0 +1,195 @@
+# Quantifier le recours aux appariements dans les enquêtes de la statistique publique
+
+## Contexte légal
+
+- Scandale du projet Safari (1974) : 
+
+    - Interconnexion de fichiers administratifs avec le NIR
+    
+    - Création de la CNIL
+    
+<br>
+
+- Depuis les années 2000 :
+
+    - Appariement recommandé par plusieurs instances internationales (Eurostat, OCDE)
+    
+    - Principe du "Dites-le nous une fois" (2015)
+    
+    - Mise en place du code statistique non-signifiant (CSNS)
+
+## Sources : 246 fiches des producteurs de grandes enquêtes (2002-2025)
+
+```{r dataset}
+library(tidyverse)
+
+CNIS = openxlsx::read.xlsx(here::here("sorties", "résultat_a_encoder_RD.xlsx")) |> 
+  mutate(date_cnis = as.Date(date_cnis, "%d/%m/%Y"),
+         annee = year(date_cnis)) |> 
+  filter(periode != "en-cours")
+  
+
+fiches = paste0(sum(CNIS$appariement == "Oui"), " (", round(100 * sum(CNIS$appariement == "Oui") / nrow(CNIS), 1), "%)")
+```
+
+::: {.notes}
+première fiche : `{r} year(min(CNIS$date_cnis))`
+premier appariement détecté : `{r} year(min(CNIS$date_cnis[CNIS$appariement == "Oui"]))`
+
+nombre de dispositifs : `{r} length(unique(CNIS$nom))`
+:::
+
+<iframe src="D:\CloudINED\Communication_appariements\Data CNIS\sorties\fiches\budget-de-famille.html" width="1100" height="600" frameborder="0" allowfullscreen></iframe>
+
+
+## Identifier les appariements
+
+::: {.notes}
+avec radical : 70 fiches mais 10 faux négatifs (= autre utilisation de l'appariement ou non appariement)
+avec BERT : 6 fiches
+
+BERT = encodage de phrases
+
+rappel : 2002-2025
+:::
+
+Deux approches :
+
+- Par mot clé : recherche du radical **appar-**
+    
+    $\Rightarrow$ on exclue les mots qui n'ont rien à voir comme apparition et les faux positifs
+    
+::: verbatim
+La base de sondage pour le volet emploi d’avenir est issue de l'appariement des fichiers de l'ASP relatifs aux entrées de contrats aidés et de la base missions locales.
+:::
+
+- Par recherche sémantique avec un modèle CamemBERT (deep learning)
+
+    $\Rightarrow$ vectorisation de chaque phrase des fiches et calcul de distance (*cosinus*) avec un set de phrases comme :
+    
+::: verbatim
+Les données de l'enquête sont couplées à des fichiers administratifs.
+:::
+
+<br>
+
+Résultat : `{r} fiches` fiches concernées, soit 51 (32.5%) dispositifs d'enquête différents
+
+## Des sources d'appariements relativement homogènes 
+
+<br>
+
+#### Nature des bases de données appariées
+
+
+```{r table_nature}
+total_bases = CNIS %>% 
+  filter(appariement=="Oui") %>% 
+  pivot_longer(cols = starts_with("nature_base"),
+               values_to = "nature",
+               values_drop_na = TRUE
+               ) |> 
+  count(nature, sort = TRUE, name = "N1")
+
+total_fiches = CNIS %>% 
+  filter(appariement=="Oui") %>% 
+  pivot_longer(cols = starts_with("nature_base"),
+               values_to = "nature",
+               values_drop_na = TRUE
+               ) |> 
+  distinct(nom, annee, nature) |>
+  count(nature, sort = TRUE, name = "N2") 
+
+options(knitr.kable.NA = '')
+
+total_bases |> 
+  full_join(total_fiches, by = "nature") |> 
+  mutate(`% bases - % fiches` = round(100 * (N1 / sum(N1)) - 100 * (N2 / sum(N2)), 1)) |> 
+  janitor::adorn_totals("row") |> 
+  mutate(`% bases - % fiches` = case_when(nature != "Total" ~ `% bases - % fiches`)) |> 
+  rename(`Nature des données appariées` = nature,
+         `Nombre bases appariées` = N1,
+         `Nombre fiches appariées` = N2) |> 
+  kableExtra::kable() |> 
+  kableExtra::kable_classic_2(full_width = T)
+
+```
+
+
+## Des appariements en hausse chez certains producteurs
+
+<br>
+
+#### Évolution du nombre d'appariements dans la statistique publique
+::: {.notes}
+à gauche : stocks
+à droite : moyennes glissantes par producteurs
+
+disclaimer : manque surement possiblement des enquêtes dans les années 2000
+
+Insee
+
+Autres : SPF, villes/régions, CNAV, OFDT, Pole emploi, CHU, DGAC...
+:::
+
+```{r graphiques}
+#| column: screen-inset-shaded
+#| layout-ncol: 2
+#| fig-height: 8
+
+GRAPHE <- CNIS |> 
+  group_by(annee, producteur_simpl) |> 
+  summarise(nombre_total = n(),
+            nombre_appar = sum(appariement == "Oui"), 
+            nombre_nonappar = sum(appariement == "Non"),
+            part_appar = round(nombre_appar/nombre_total * 100,1)
+            ) |> 
+  ungroup() |> 
+  mutate(producteur_simpl = fct_relevel(producteur_simpl, "Insee", "SSM", "ESR"))
+
+theme_prez <- theme_minimal(base_size = 20) +
+  theme(legend.position = "inside",
+        legend.position.inside = c(0.2, 0.7))
+
+GRAPHE |> 
+  group_by(annee) |> 
+  summarise(across(where(is.numeric), ~sum(.x))) |> 
+  select(-nombre_total) |> 
+  pivot_longer(starts_with("nombre"), values_to = "n",
+               names_transform = ~str_remove(.x, "nombre_") |> 
+                   str_replace("nonappar", "Non-appariée") |> 
+                   str_replace("\\bappar\\b", "Appariée"),
+               names_to = " ") |> 
+  ggplot(aes(x = annee, y = n, fill = ` `)) +
+  geom_bar(stat = "identity", position = "dodge2") +
+  scale_fill_discrete(palette = "Set1") +
+  scale_x_continuous(breaks = seq(2002, 2025, 2), limits = c(2002, 2025)) +
+  scale_y_continuous(breaks = seq(0, 20, 4)) +
+  theme_prez +
+  labs(x = "Année d'obtention de l'avis d'opportunité\ndu Cnis", 
+       y = "Nombre de fiches Cnis")
+
+GRAPHE |> 
+  filter(!annee %in% c(2006, 2008, 2009)) |> 
+  arrange(producteur_simpl, annee) |> 
+  group_by(producteur_simpl) |> 
+  mutate(part_appar_moy_glissante = slider::slide_dbl(part_appar, mean, .before = 2, .after = 2, .complete = FALSE, na.rm = TRUE)
+         ) |> 
+  ggplot(aes(x = annee, y = part_appar_moy_glissante, fill = producteur_simpl, colour = producteur_simpl)) +
+  geom_line(linewidth = 1) +
+  geom_point(size=3) +
+  scale_color_discrete(palette = "Set1") +
+  scale_x_continuous(breaks = seq(2010, 2025, 2), limits = c(2010, 2025)) +
+  scale_y_continuous(breaks = seq(0, 60, 4), limits = c(0, 60)) +
+  theme_prez +
+  labs(x = "Année d'obtention de l'avis d'opportunité\ndu Cnis", 
+       y = "Part d'enquêtes qui déclarent recourir aux\nappariements (moyennes glissantes)", 
+       colour = "Producteur",
+       fill = "Producteur")
+
+```
+
+
+
+
+

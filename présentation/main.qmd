@@ -1,0 +1,31 @@
+---
+title: "Apparier données d’enquête et données administratives : un premier état des lieux des pratiques en France"
+author: "Paul COCHET, Julio Ricardo DAVALOS, Alessandra PILI, Mélissa ARNETON"
+lang: fr
+date: "2026-07-09"
+date-format: "DD/MM/YYYY"
+format:
+  revealjs: 
+    logo: images/logo_ined.jpg
+    theme: [default, custom.css]
+    smaller: true
+    title-slide-attributes:
+      data-background-image: images/fond_logo1.png
+      data-background-size: cover
+      slide-number: true
+      show-slide-number: all
+self-contained: true 
+fig-cap-location: top
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+
+{{< include Paul/introduction.qmd >}}
+
+{{< include Paul/appariement_en_pratique.qmd >}}
+
+{{< include Ricardo/appariement_stat_publique.qmd >}}
+
+{{< include Ricardo/conclusion.qmd >}}

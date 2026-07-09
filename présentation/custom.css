@@ -1,0 +1,91 @@
+// fonts
+$font-family-sans-serif: "Montserrat", "Montserrat", Montserrat,
+  FreeSerif, serif !default;
+
+// colors
+$body-bg: #FFFFFF !default;
+$body-color: #000 !default;
+$link-color: #b83b41 ;
+$selection-bg: #26351c !default;
+$bullet-color: #b83b41;
+
+// headings
+$presentation-heading-font: "Montserrat", "Montserrat", Montserrat,
+  FreeSerif, serif !default;
+$presentation-h1-font-size: 2.0em;
+$presentation-h2-font-size: 1.2em;
+$body-color: #b83b41 !default;
+$presentation-heading-color: #b83b41;
+$header-background-color: #b83b41;
+$header-background-text-color: #FFFFFF;
+
+h1 {
+  color: #b83b41;
+}
+
+h2 {
+  color: #b83b41;
+}
+
+h3 {
+  color: #b83b41;
+}
+
+.quarto-title .title {
+  background-color: #b83b41;
+  border-radius: 10px;
+  padding: 20px;
+
+
+}
+
+
+/*-- scss:rules --*/
+
+.reveal a {
+  line-height: 1.3em;
+  font-size: 0.9em !important;
+}
+
+
+/* titre fig au centre */
+
+figcaption {
+  text-align: center;
+}
+
+/* verbatim */
+
+.verbatim {
+  border-left: 4px solid #999;
+  padding-left: 1em;
+  font-style: italic;
+  margin: 1.5em 0;
+  font-size: 0.75em;
+
+}
+
+/* Réduire les marges internes de la slide */
+.reveal section {
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
+
+/* Changer position logo */
+.reveal .slide-logo {
+  top: 5px !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: 20px !important;
+
+  height: 150px !important;
+  max-height: 150px !important;
+  width: auto !important;
+  max-width: none !important;
+}
+
+/* Cacher le logo sur première diapo */
+body:has(#title-slide.present) .slide-logo {
+  display: none !important;
+}
