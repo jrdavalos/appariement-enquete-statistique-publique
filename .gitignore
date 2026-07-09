@@ -2,5 +2,5 @@
 .Rhistory
 .RData
 .Ruserdata
-scripts/analyses/*
-py_env/*
+/scripts/analyses/
+/py_env/
