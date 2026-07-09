@@ -2,4 +2,4 @@
 
 Ensemble des traitements proposés au MeSSH26 : https://messh26.sciencesconf.org/
 
-Document de présentation trouvable également ici : https://archined.ined.fr/view/ifTCRp8BEOD48WNFVnXL
+Document de présentation trouvable et référencé également ici : https://archined.ined.fr/view/ifTCRp8BEOD48WNFVnXL
