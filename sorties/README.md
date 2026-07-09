@@ -16,7 +16,7 @@ flowchart LR
     F --> G[Recherche par BERT]
     G --> H[phrases_BERT.xlsx]
     G --> I[resultat_BERT.xlsx]
-    I --> J
+    I --> J[Vérification manuelle]
     J --> K[resultat_a_encoder_RD.xlsx]
 
     classDef process fill:#e3f2fd,stroke:#1976d2,color:#000;
