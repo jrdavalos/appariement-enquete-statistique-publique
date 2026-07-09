@@ -1,96 +1,13 @@
-library(rvest)
-library(tidyverse)
-library(purrr)
-library(here)
 
-# crawler
-url = "https://www.cnis.fr/enquetes/?_status=interet-general&_unit_static=individu-ou-menages&_pagination="
+###### Reconnaissance de l'appariement #######
 
+# après scraping et construction de données
+# source(here::here("scripts", "production", "scrap.R"))
 
-liens_projets = 1:7 |> 
-  map(~url |> paste0(.x) |> read_html() |> 
-        html_nodes(xpath = "//td/a") |> 
-        html_attr("href")) |> 
-  unlist()
-
-liens_projets |> 
-  purrr::set_names(~str_remove(.x, "\\/$") |> 
-                     str_extract("([^\\/]*)$")) |> 
-  iwalk(~read_html(.x) |> 
-         # httr::content(as = "text", encoding = "UTF-8") |> 
-          xml2::write_html(file = here("Sorties", "fiches", paste0(.y, ".html"))))
-
-## extraction des tables
-get_title = function(html) {
-  html |> 
-    html_element('#content > header > div > div:nth-child(1) > h1') |> 
-    html_text() |> 
-    str_remove_all("\\n")
-}
-
-get_tabs = function(html) {
-  html |> 
-    html_elements(".tabs__panel")
-}
-
-extract_champs = function(html) {
-    tibble(
-      variable = html|>
-        html_element("h3.data__title") |>
-        html_text2(),
-      valeur = html |>
-        html_element(".read-more__content.wysiwyg") |>
-        html_text2()
-    ) |> 
-    pivot_wider(names_from = variable, values_from = valeur) |> 
-    janitor::clean_names()
-}
-    
-
-extract_tabs = function(tab) {
-  tibble(
-    periode = html_attr(tab, "aria-labelledby"),
-    date_cnis =  html_element(tab, ".data__card") |>
-      html_element(".data__label-and-value") |>
-      html_text2() |>
-      str_extract("\\d+/\\d+/\\d+"),
-    producteur = html_element(tab, ".data__producer") |> 
-      html_text() |> 
-      str_remove_all("[\n\t]"),
-    renseignements = html_elements(tab, "div.data--columns") |>
-      map(extract_champs) |>
-      list_cbind()
-    )
-}
-
-make_table = function(html) {
-  html |> 
-    get_tabs() |> 
-    map(extract_tabs) |> 
-    list_rbind() |> 
-    mutate(nom = get_title(html), .before = 1)
-}
-
-
-# création de la base
-table_texte = list.files(here("Sorties", "fiches"), full.names = T) |> 
-  map(~read_html(.x) |> make_table(), .progress = T) |>
-  list_rbind() |> 
-  unpack(renseignements) |> 
-  select(-where(~all(is.na(.x))),
-         # variables ne faisant jamais mention d'appariements et pas intéressantes
-         -visas_attribues_sur_la_periode,
-         -concertation_avec_les_utilisateurs,
-         -precisions_champ_geographique,
-         -periode_de_collecte, 
-         -taille_echantillon_visee
-         ) |> 
-  mutate(id = paste(nom, periode), .before = 1)
-
-# Trouver les phrases avec mention d'appariement
+# On veut trouver les phrases avec mention d'appariement
 library(tidytext)
 
-# fonction paste sans NA
+# fonction paste sans compter les NA
 pasteNA <- function(..., sep = " ", collapse = NULL) {
   paste.na <- function(x, sep) {# on transforme les NA en ""
     x <- gsub("^\\s+|\\s+$", "", x)
@@ -107,15 +24,17 @@ pasteNA <- function(..., sep = " ", collapse = NULL) {
   }
 }
 
+# on crée une fonction pour chercher les mots avec radical appar- dans tous les items
+# l'idée est ensuite de vérifier "à la main" donc ici on cherche à pointer des phrases candidates
 find_apparie = function(bdd, var, nom = "") {
   nom_var = deparse(substitute(var))
   bdd |> 
     unnest_sentences(phrase_var, {{var}}) |> 
     rename_with(~str_replace(.x, "var$", nom_var)) |> 
     filter(if_any(starts_with("phrase"), 
-                  ~(str_detect(.x, "\\bappari[[:alpha:]]+\\b") & !str_detect(.x, "apparition")) |> 
+                  ~(str_detect(.x, "\\bappari[[:alpha:]]+\\b") & !str_detect(.x, "apparition")) |> # sauf apparition
                     coalesce(FALSE))
-           ) |> 
+    ) |> 
     select(id, starts_with("phrase")) |> 
     group_by(id) |> 
     mutate(nphrase = row_number()) |> 
@@ -126,14 +45,16 @@ find_apparie = function(bdd, var, nom = "") {
 }
 find_apparie(table_texte, objectifs)
 
+# on applique sur tous les champs avec du texte libre
 table_apparie = table_texte |> 
   select(objectifs:partenaires) |> 
   names() |> 
   purrr::set_names() |> 
+  # pour chaque champ, on tokenise par phrase, on cherche appar- puis on renvoie la phrase
   imap(~find_apparie(table_texte, .x, .y)) |> 
   reduce(full_join, by = "id")
 
-
+# on transfère les différentes phrases trouvées dans la table d'origine
 table_final = left_join(table_texte, table_apparie) |> 
   mutate(appariement = if_any(matches("phrase\\d"), ~!is.na(.x)) |> 
            if_else("Oui", "Non"),
@@ -142,8 +63,10 @@ table_final = left_join(table_texte, table_apparie) |>
   select(-id) |> 
   relocate(appariement, appariement_phrases, .after = producteur) |> 
   mutate(across(where(is.character), ~str_remove(.x, "^[\\s\n\r]+|[\\s\n\r]+$"))) 
- 
 
+
+
+# ici on met tout dans un Excel pour relecture
 library(openxlsx2)
 
 make_red <- function(x) {
@@ -153,7 +76,7 @@ make_red <- function(x) {
   
   motif <- "\\bappari[[:alpha:]]+\\b"
   mots <- str_extract_all(x, motif)[[1]]
-
+  
   if (length(mots) == 0) {
     return(fmt_txt(x))
   }
@@ -206,7 +129,7 @@ table_export = table_final |> expss::if_na("") |>
          nature_base1 = "", nature_base2 = "", nature_base3 = "",
          .after = appariement_phrases)
 
-# 1. Écrire tout le tableau normalement
+# Écrire tout le tableau normalement
 wb$add_data(
   dims = "A1",
   x = table_export
@@ -227,11 +150,11 @@ wb$add_cell_style(
   vertical = "top"
 )
 
-# 2. Construire les textes enrichis pour la colonne ciblée
+# Construire les textes enrichis pour la colonne ciblée
 txts <- table_export$appariement_phrases |> 
   map(make_red)
 
-# 3. Réécrire uniquement cette colonne avec le rich text
+# Réécrire uniquement cette colonne avec le rich text
 iwalk(
   txts,
   ~ wb$add_data(

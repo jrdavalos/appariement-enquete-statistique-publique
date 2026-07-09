@@ -9,7 +9,7 @@ modele = SentenceTransformer("dangvantuan/sentence-camembert-large")
 # Sécurité pour éviter l'erreur index 514 out of bounds
 modele.max_seq_length = 510
 
-
+# fonction d'encodage des phrases
 def embedding_text(data, progress=True, norm=True, tens=False, batch=32):
   res=modele.encode_query(
     data,
@@ -20,7 +20,7 @@ def embedding_text(data, progress=True, norm=True, tens=False, batch=32):
     )
   return res
   
-
+# fonction de renvoi de la dissimilarité la plus faible dans chaque paragraphe
 def semantic_search(corpus, requete, batch = 32):
   # si corpus = NA
   if isinstance(corpus, str):
