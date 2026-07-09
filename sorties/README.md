@@ -16,7 +16,6 @@ flowchart LR
     F --> G[Recherche par BERT]
     G --> H[phrases_BERT.xlsx]
     G --> I[resultat_BERT.xlsx]
-    H --> J[Vérification manuelle]
     I --> J
     J --> K[resultat_a_encoder_RD.xlsx]
 
